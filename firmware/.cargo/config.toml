@@ -1,0 +1,19 @@
+[target.thumbv6m-none-eabi]
+runner = 'probe-rs run --chip STM32F070F6Px'
+linker = 'flip-link'
+
+[build]
+target = "thumbv6m-none-eabi"
+
+[env]
+DEFMT_LOG = "info"
+
+[unstable]
+build-std = ["core"]
+build-std-features = ["panic_immediate_abort"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = "debuginfo"
+panic = "abort"

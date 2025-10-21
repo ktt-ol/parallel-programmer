@@ -1,0 +1,30 @@
+[package]
+name = "parallel-programmer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pin_table = { path = "../pin_table" }
+cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-single-core"] }
+cortex-m-rt = "0.7.3"
+defmt = "1.0.1"
+defmt-rtt = "1.0.0"
+embassy-embedded-hal = "0.5.0"
+embassy-executor = { version = "0.9.1", features = ["arch-cortex-m", "executor-thread", "nightly"] }
+embassy-futures = { version = "0.1.1", features = [] }
+embassy-stm32 = { version = "0.4.0", features = ["memory-x", "stm32f070f6", "time-driver-any", "exti", "unstable-pac"] }
+embassy-sync = { version = "0.7.0", features = [] }
+embassy-time = { version = "0.5.0", features = ["tick-hz-32_768"] }
+embassy-usb = "0.5.1"
+embassy-usb-driver = "0.2.0"
+embedded-hal = "1.0.0"
+embedded-hal-async = "1.0.0"
+embedded-hal-bus = "0.3.0"
+heapless = { version = "0.9.1", features = ["portable-atomic"] }
+panic-probe = { version = "1.0.0", features = ["print-defmt"] }
+portable-atomic = { version = "1.10.0", features = ["unsafe-assume-single-core"] }
+portable_atomic_enum = { version = "0.3.1", features = ["portable-atomic"] }
+smart-leds = "0.4.0"
+static_assertions = "1.1.0"
+static_cell = "2.1.0"
+ws2812-uart = "0.2.0"
