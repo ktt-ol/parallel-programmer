@@ -5,6 +5,7 @@ use embassy_usb_driver::{Driver, EndpointError};
 use heapless::{String, format};
 
 use crate::{
+    chip_read::chip_read,
     parser::{Command, Parser, PowerCmd},
     platform::Platform,
 };
@@ -77,6 +78,11 @@ pub async fn main_loop<'d>(
                         usb.write(format!("{pin}={v}\r\n").unwrap()).await?;
                     }
 
+                    Command::ChipRead => {
+                        let chip = &pin_table::pinout::M27C_32_20;
+                        chip_read(chip, &mut platform.pins, usb).await?;
+                    }
+
                     Command::SyntaxError => {
                         usb.write(format!("SYNTAX ERROR\r\n").unwrap()).await?;
                     }
@@ -86,7 +92,7 @@ pub async fn main_loop<'d>(
     }
 }
 
-trait UsbPrint {
+pub(crate) trait UsbPrint {
     async fn write(&mut self, text: String<64>) -> Result<(), EndpointError>;
 }
 

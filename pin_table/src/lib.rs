@@ -1,5 +1,7 @@
 #![no_std]
 
+pub mod pinout;
+
 #[cfg(test)]
 mod pin_table;
 

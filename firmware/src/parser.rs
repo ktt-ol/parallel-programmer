@@ -19,6 +19,8 @@ pub enum Command {
     Power(PowerCmd),
     /// Pin get/set commands.
     Pin { pin: u8, value: Option<bool> },
+    /// Read the whole chip if possible.
+    ChipRead,
     /// Syntax error. Do nothing.
     SyntaxError,
 }
@@ -47,6 +49,8 @@ enum State {
     Pin(Number<40>),
     PinEq(u32),
     PinValue(u32, Option<bool>),
+
+    ChipRead,
 }
 
 impl State {
@@ -62,6 +66,7 @@ impl State {
                 pin: pin as u8,
                 value,
             }),
+            State::ChipRead => Some(Command::ChipRead),
             _ => None,
         }
     }
@@ -111,6 +116,8 @@ fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), Syntax
         (State::Pin(n), b'=') => (State::PinEq(n.value()), None),
         (State::PinEq(n), b'0') => (State::PinValue(n, Some(false)), None),
         (State::PinEq(n), b'1') => (State::PinValue(n, Some(true)), None),
+
+        (State::Initial, b'R' | b'r') => (State::ChipRead, None),
 
         (s, b' ' | b'\r' | b'\n') => (State::Initial, s.finalize()),
         (_, _) => return Err(SyntaxError),

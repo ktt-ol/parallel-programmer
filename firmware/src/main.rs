@@ -2,6 +2,7 @@
 #![no_std]
 #![no_main]
 
+mod chip_read;
 mod parser;
 mod platform;
 mod port_expander;
