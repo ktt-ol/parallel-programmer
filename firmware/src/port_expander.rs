@@ -8,6 +8,7 @@ use embedded_hal_async::spi::SpiDevice as SpiDeviceTrait;
 use pin_table::{Bank, Chip};
 
 pub type Spi = SpiDevice<'static, NoopRawMutex, RawSpi<'static, Async>, Output<'static>>;
+pub use cache::Cache;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reg {
@@ -28,14 +29,10 @@ impl Reg {
     }
 }
 
-fn cache_index(chip: Chip, bank: Bank, reg: Reg) -> Option<usize> {
-    let idx = reg.idx() + ((bank as usize) >> 4) * 4 + (chip as usize) * 8;
-    if idx < 20 { Some(idx) } else { None }
-}
 
 pub struct Ports {
     spi: Spi,
-    cache: [u8; 20],
+    cache: Cache,
 }
 
 impl Ports {
@@ -43,7 +40,7 @@ impl Ports {
     pub fn new(spi: Spi) -> Self {
         Self {
             spi,
-            cache: [0; 20],
+            cache: Cache::new(),
         }
     }
 
@@ -75,20 +72,16 @@ impl Ports {
 
     /// Read cached pin value.
     pub fn read_pin_cached(&self, (chip, bank, pin): (Chip, Bank, u8)) -> bool {
-        if let Some(idx) = cache_index(chip, bank, Reg::Inp) {
-            self.cache[idx] & (1 << pin) != 0
-        } else {
-            false
-        }
+        self.cache.get(chip, bank, Reg::Inp).map(|&b| b & (1 << pin) != 0).unwrap_or(false)
     }
 
     /// Change bits in given register.
     pub async fn write(&mut self, chip: Chip, bank: Bank, reg: Reg, change: impl FnOnce(&mut u8)) {
-        if let Some(idx) = cache_index(chip, bank, reg) {
-            let mut val = self.cache[idx];
+        if let Some(cached) = self.cache.get_mut(chip, bank, reg) {
+            let mut val = *cached;
             change(&mut val);
-            if val != self.cache[idx] {
-                self.cache[idx] = val;
+            if val != *cached {
+                *cached = val;
                 self.write_low(chip, bank as u8 + reg as u8, val).await;
             }
         }
@@ -97,8 +90,8 @@ impl Ports {
     /// Middle level register write.
     pub async fn read(&mut self, chip: Chip, bank: Bank, reg: Reg) -> u8 {
         let val = self.read_low(chip, bank as u8 + reg as u8).await;
-        if let Some(idx) = cache_index(chip, bank, reg) {
-            self.cache[idx] = val;
+        if let Some(cached) = self.cache.get_mut(chip, bank, reg) {
+            *cached = val;
         }
         val
     }
@@ -115,5 +108,34 @@ impl Ports {
         let mut buf = [header, reg, 0];
         self.spi.transfer_in_place(&mut buf).await.unwrap();
         buf[2]
+    }
+}
+
+mod cache {
+    use super::{Chip, Bank, Reg};
+
+    pub struct Cache {
+        data: [u8; 20],
+    }
+
+    impl Cache {
+        pub fn new() -> Self {
+            Self {
+                data: [0; 20],
+            }
+        }
+
+        pub fn get(&self, chip: Chip, bank: Bank, reg: Reg) -> Option<&u8> {
+            cache_index(chip, bank, reg).map(|i| &self.data[i])
+        }
+
+        pub fn get_mut(&mut self, chip: Chip, bank: Bank, reg: Reg) -> Option<&mut u8> {
+            cache_index(chip, bank, reg).map(|i| &mut self.data[i])
+        }
+    }
+
+    fn cache_index(chip: Chip, bank: Bank, reg: Reg) -> Option<usize> {
+        let idx = reg.idx() + ((bank as usize) >> 4) * 4 + (chip as usize) * 8;
+        if idx < 20 { Some(idx) } else { None }
     }
 }
