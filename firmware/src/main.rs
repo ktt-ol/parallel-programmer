@@ -93,7 +93,7 @@ async fn main(_spawner: Spawner) {
         dev.DMA1_CH2,
         {
             let mut config = SpiConfig::default();
-            config.frequency = mhz(8);
+            config.frequency = mhz(10);
             config.bit_order = spi::BitOrder::MsbFirst;
             config.mode = spi::MODE_0;
             config
