@@ -10,22 +10,24 @@ use pin_table::ChipBank;
 pub type Spi = SpiDevice<'static, NoopRawMutex, RawSpi<'static, Async>, Output<'static>>;
 pub use cache::Cache;
 
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reg {
     Dir = 0x00,
-    Pup = 0x06,
-    Inp = 0x09,
-    Out = 0x0A,
+    Pup = 0x56,
+    Inp = 0xA9,
+    Out = 0xFA,
 }
 
 impl Reg {
-    fn idx(&self) -> usize {
-        match self {
-            Reg::Dir => 0,
-            Reg::Pup => 5,
-            Reg::Out => 10,
-            Reg::Inp => 15,
-        }
+    #[inline]
+    const fn cache_idx(&self) -> usize {
+        ((*self as u8) >> 4) as usize
+    }
+
+    #[inline]
+    const fn address(&self) -> u8 {
+        (*self as u8) & 0x0F
     }
 }
 
@@ -81,7 +83,7 @@ impl Ports {
         change(&mut val);
         if val != *cached {
             *cached = val;
-            self.spi.read_write_low(Op::W, chipbank, reg as u8, val).await;
+            self.spi.read_write_low(Op::W, chipbank, reg.address(), val).await;
         }
     }
 
@@ -93,14 +95,14 @@ impl Ports {
         change.apply(&mut c);
         for chipbank in [C0A, C0B, C1A, C1B, C2] {
             if c[chipbank] != old[chipbank] {
-                self.spi.read_write_low(Op::W, chipbank, reg as u8, c[chipbank]).await;
+                self.spi.read_write_low(Op::W, chipbank, reg.address(), c[chipbank]).await;
             }
         }
     }
 
     /// Middle level register write.
     pub async fn read(&mut self, chipbank: ChipBank, reg: Reg) -> u8 {
-        let val = self.spi.read_write_low(Op::R, chipbank, reg as u8, 0).await;
+        let val = self.spi.read_write_low(Op::R, chipbank, reg.address(), 0).await;
         let cached = self.cache.get_mut(chipbank, reg);
         *cached = val;
         val
@@ -152,7 +154,7 @@ mod cache {
         }
 
         pub fn for_reg(&mut self, reg: Reg) -> CacheSlice<'_> {
-            let data = &mut self.data[reg.idx()..reg.idx() + 5];
+            let data = &mut self.data[reg.cache_idx()..reg.cache_idx() + 5];
             let data = data.try_into().unwrap();
             CacheSlice { data }
         }
@@ -223,7 +225,7 @@ mod cache {
 
     #[inline]
     fn cache_index(chipbank: ChipBank, reg: Reg) -> usize {
-        reg.idx() + chipbank as usize
+        reg.cache_idx() + chipbank as usize
     }
 }
 
