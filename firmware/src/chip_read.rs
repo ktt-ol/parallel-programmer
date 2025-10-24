@@ -54,6 +54,7 @@ pub async fn chip_read(
 
     let mut buf = [0u8; 16];
     let mut progress = 1;
+    let mut i = 0;
 
     let num_bytes = 1u32 << chip.a.len();
     for addr in 0..num_bytes {
@@ -68,11 +69,13 @@ pub async fn chip_read(
         }
 
         pins.set_pins(addr_order.with(addr)).await;
-        let d = pins.get_pins(&data_order).await as u8; // TODO 16-bit
+        let d = pins.get_pins(&data_order).await;
 
-        let i = addr as usize % buf.len();
-        buf[i] = d;
-        if i == buf.len() - 1 {
+        buf[i] = d as u8; // TODO 16-bit
+        i += 1;
+
+        if i == buf.len() {
+            i = 0;
             let a = addr as usize - (buf.len() - 1);
             let mut s: String<64> = format!("{a:06x}").unwrap();
             for b in buf {
