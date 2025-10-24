@@ -1,21 +1,27 @@
 use embassy_usb_driver::EndpointError;
 use heapless::{String, format};
+use smart_leds::{RGB, colors};
 
 use pin_table::pinout::Pinout;
 
 use crate::{
-    platform::{BitReorder, Pins},
+    platform::{BitReorder, Leds, Pins},
     worker::UsbPrint,
 };
 
 pub async fn chip_read(
     chip: &Pinout,
     pins: &mut Pins,
+    leds: &mut Leds,
     usb: &mut impl UsbPrint,
 ) -> Result<(), EndpointError> {
     if pins.package_size() != Some(chip.pins) {
         usb.write(format!("WRONG SIZE\r\n").unwrap()).await?;
         return Ok(());
+    }
+
+    for led in 0..7 {
+        leds.set_color(led, colors::BLACK).await
     }
 
     // Set data pins as inputs.
@@ -47,9 +53,20 @@ pub async fn chip_read(
     };
 
     let mut buf = [0u8; 16];
+    let mut progress = 1;
 
     let num_bytes = 1u32 << chip.a.len();
     for addr in 0..num_bytes {
+        let p = addr * 32 / num_bytes;
+        if p != progress {
+            progress = p;
+            leds.set_color(
+                8 - p / (32 / 8),
+                RGB::new(0, 0, ((p % (32 / 8)) as u8 + 1) * 2),
+            )
+            .await;
+        }
+
         pins.set_pins(addr_order.with(addr)).await;
         let d = pins.get_pins(&data_order).await as u8; // TODO 16-bit
 
@@ -67,6 +84,10 @@ pub async fn chip_read(
         }
     }
     usb.write(format!("{num_bytes:06x} $\r\n").unwrap()).await?;
+
+    for led in 0..7 {
+        leds.set_color(led, RGB::new(0, 8, 0)).await
+    }
 
     Ok(())
 }

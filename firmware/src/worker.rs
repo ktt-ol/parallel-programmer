@@ -80,7 +80,7 @@ pub async fn main_loop<'d>(
 
                     Command::ChipRead => {
                         let chip = &pin_table::pinout::M27C_32_20;
-                        chip_read(chip, &mut platform.pins, usb).await?;
+                        chip_read(chip, &mut platform.pins, &mut platform.leds, usb).await?;
                     }
 
                     Command::SyntaxError => {
