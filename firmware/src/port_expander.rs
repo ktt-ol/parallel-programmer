@@ -139,7 +139,7 @@ mod cache {
     }
 
     impl Cache {
-        pub fn new() -> Self {
+        pub const fn new() -> Self {
             Self { data: [0; 20] }
         }
 
@@ -163,6 +163,7 @@ mod cache {
     }
 
     impl CacheSlice<'_> {
+        #[inline]
         pub(super) fn to_owned(&self) -> RegBytes {
             RegBytes {
                 data: self.data.clone(),
@@ -172,18 +173,21 @@ mod cache {
 
     impl ops::Index<ChipBank> for CacheSlice<'_> {
         type Output = u8;
+        #[inline]
         fn index(&self, idx: ChipBank) -> &Self::Output {
             &self.data[idx as usize]
         }
     }
 
     impl ops::IndexMut<ChipBank> for CacheSlice<'_> {
+        #[inline]
         fn index_mut(&mut self, idx: ChipBank) -> &mut Self::Output {
             &mut self.data[idx as usize]
         }
     }
 
     impl<'t> ops::BitAndAssign<&'t RegBytes> for CacheSlice<'_> {
+        #[inline]
         fn bitand_assign(&mut self, rhs: &'t RegBytes) {
             for i in 0..5 {
                 self.data[i] &= rhs.data[i]
@@ -196,19 +200,22 @@ mod cache {
     }
 
     impl RegBytes {
-        pub fn new(byte: u8) -> Self {
+        #[inline]
+        pub const fn new(byte: u8) -> Self {
             Self { data: [byte; 5] }
         }
     }
 
     impl ops::Index<ChipBank> for RegBytes {
         type Output = u8;
+        #[inline]
         fn index(&self, idx: ChipBank) -> &Self::Output {
             &self.data[idx as usize]
         }
     }
 
     impl ops::IndexMut<ChipBank> for RegBytes {
+        #[inline]
         fn index_mut(&mut self, idx: ChipBank) -> &mut Self::Output {
             &mut self.data[idx as usize]
         }
