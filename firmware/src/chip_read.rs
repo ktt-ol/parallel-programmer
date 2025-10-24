@@ -36,8 +36,11 @@ pub async fn chip_read(
         pins.get_set_pin(*pin, Some(false)).await;
     }
 
-    let addr_order = if let Some(ao) = BitReorder::new(&chip.pins, chip.a) {
-        ao
+    let (addr_order, data_order) = if let (Some(aord), Some(dord)) = (
+        BitReorder::new(&chip.pins, chip.a),
+        BitReorder::new(&chip.pins, chip.d),
+    ) {
+        (aord, dord)
     } else {
         usb.write(format!("WRONG PINOUT").unwrap()).await?;
         return Ok(());
@@ -47,18 +50,8 @@ pub async fn chip_read(
 
     let num_bytes = 1u32 << chip.a.len();
     for addr in 0..num_bytes {
-        let mut d: u8 = 0;
-
         pins.set_pins(addr_order.with(addr)).await;
-
-        // TODO
-        for (i, pin) in chip.d.iter().enumerate() {
-            d |= if pins.get_set_pin(*pin, None).await {
-                1
-            } else {
-                0
-            } << i;
-        }
+        let d = pins.get_pins(&data_order).await as u8; // TODO 16-bit
 
         let i = addr as usize % buf.len();
         buf[i] = d;

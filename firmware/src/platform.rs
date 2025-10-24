@@ -130,7 +130,9 @@ impl Pins {
             };
             for r in [Reg::Pup, Reg::Dir] {
                 self.ports
-                    .write(chipbank, r, |b| if v { *b |= 1 << bit } else { *b &= !(1 << bit) })
+                    .write(chipbank, r, |b| {
+                        if v { *b |= 1 << bit } else { *b &= !(1 << bit) }
+                    })
                     .await;
             }
             self.ports.read(chipbank, Reg::Inp).await & (1 << bit) != 0
@@ -139,8 +141,14 @@ impl Pins {
         }
     }
 
+    #[inline]
     pub async fn set_pins(&mut self, bits: WithBits<'_>) {
-        self.ports.write_all(Reg::Out, bits).await;
+        self.ports.write_all(Reg::Out, bits).await
+    }
+
+    #[inline]
+    pub async fn get_pins(&mut self, pins: &BitReorder) -> u32 {
+        self.ports.read_all(Reg::Inp, pins).await
     }
 
     pub async fn set_green_led(&mut self, state: bool) {

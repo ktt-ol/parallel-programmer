@@ -53,9 +53,14 @@ impl Ports {
         for chipbank in [C0A, C1A] {
             // IOCON? BANK=1 HAEN=1 ODR=1
             // IOCON? BANK=1 HAEN=1 ODR=1
-            // OLATA = 
+            // OLATA =
             // GPINTENB = 0
-            for (r, d) in [(0x05, 0b1000_1100), (0x0A, 0b1000_1100), (0x0A, 0), (0x12, 0)] {
+            for (r, d) in [
+                (0x05, 0b1000_1100),
+                (0x0A, 0b1000_1100),
+                (0x0A, 0),
+                (0x12, 0),
+            ] {
                 self.spi.read_write_low(Op::W, chipbank, r, d).await;
             }
         }
@@ -71,9 +76,7 @@ impl Ports {
 
     /// Read cached pin value.
     pub fn read_pin_cached(&self, (chipbank, pin): (ChipBank, u8)) -> bool {
-        self.cache
-            .get(chipbank, Reg::Inp)
-            & (1 << pin) != 0
+        self.cache.get(chipbank, Reg::Inp) & (1 << pin) != 0
     }
 
     /// Change bits in given register.
@@ -83,7 +86,9 @@ impl Ports {
         change(&mut val);
         if val != *cached {
             *cached = val;
-            self.spi.read_write_low(Op::W, chipbank, reg.address(), val).await;
+            self.spi
+                .read_write_low(Op::W, chipbank, reg.address(), val)
+                .await;
         }
     }
 
@@ -95,14 +100,29 @@ impl Ports {
         change.apply(&mut c);
         for chipbank in [C0A, C0B, C1A, C1B, C2] {
             if c[chipbank] != old[chipbank] {
-                self.spi.read_write_low(Op::W, chipbank, reg.address(), c[chipbank]).await;
+                self.spi
+                    .read_write_low(Op::W, chipbank, reg.address(), c[chipbank])
+                    .await;
             }
         }
     }
 
+    /// Read all data pins at once.
+    pub async fn read_all(&mut self, reg: Reg, pins: &bit_reorder::BitReorder) -> u32 {
+        use ChipBank::*;
+        for chipbank in [C0A, C0B, C1A, C1B, C2] {
+            self.read(chipbank, reg).await;
+        }
+        let c = self.cache.for_reg(reg);
+        pins.extract(&c)
+    }
+
     /// Middle level register write.
     pub async fn read(&mut self, chipbank: ChipBank, reg: Reg) -> u8 {
-        let val = self.spi.read_write_low(Op::R, chipbank, reg.address(), 0).await;
+        let val = self
+            .spi
+            .read_write_low(Op::R, chipbank, reg.address(), 0)
+            .await;
         let cached = self.cache.get_mut(chipbank, reg);
         *cached = val;
         val
@@ -268,6 +288,17 @@ pub mod bit_reorder {
                 }
                 data >>= 1;
             }
+        }
+
+        pub(super) fn extract(&self, slice: &CacheSlice) -> u32 {
+            let mut ret = 0;
+            for m in &self.selector_mask[0..self.bits] {
+                ret <<= 1;
+                if slice[m.0] & m.1 != 0 {
+                    ret |= 1;
+                }
+            }
+            ret
         }
 
         pub fn with(&self, data: u32) -> WithBits<'_> {
