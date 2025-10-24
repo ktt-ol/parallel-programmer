@@ -1,6 +1,7 @@
 //! Parsing DFA for input strings.
 
 use core::mem::replace;
+use heapless::Vec;
 use smart_leds::RGB;
 
 /// Parser for incoming bytes.
@@ -32,6 +33,12 @@ pub enum PowerCmd {
     Check,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinList {
+    Address,
+    Data,
+}
+
 /// Internal parser state.
 enum State {
     Initial,
@@ -49,6 +56,9 @@ enum State {
     Pin(Number<40>),
     PinEq(u32),
     PinValue(u32, Option<bool>),
+
+    SetPinList(PinList),
+    SetPinListValue(PinList, Vec<u8, 24>, Number<40>),
 
     ChipRead,
 }
@@ -116,6 +126,15 @@ fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), Syntax
         (State::Pin(n), b'=') => (State::PinEq(n.value()), None),
         (State::PinEq(n), b'0') => (State::PinValue(n, Some(false)), None),
         (State::PinEq(n), b'1') => (State::PinValue(n, Some(true)), None),
+
+        (State::Initial, b'A' | b'a') => (State::SetPinList(PinList::Address), None),
+        (State::Initial, b'D' | b'd') => (State::SetPinList(PinList::Data), None),
+        (State::SetPinList(l), b'=') => (State::SetPinListValue(l, Vec::new(), Number::new()), None),
+        (State::SetPinListValue(l, v, n), b'0'..=b'9') => (State::SetPinListValue(l, v, n.feed(byte)?), None),
+        (State::SetPinListValue(l, mut v, n), b',') => {
+            v.push(n.value() as u8).map_err(|_| SyntaxError)?;
+            (State::SetPinListValue(l, v, Number::new()), None)
+        }
 
         (State::Initial, b'R' | b'r') => (State::ChipRead, None),
 
