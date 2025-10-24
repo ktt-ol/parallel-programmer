@@ -2,11 +2,11 @@
 
 use embassy_usb::class::cdc_acm::CdcAcmClass;
 use embassy_usb_driver::{Driver, EndpointError};
-use heapless::{String, format};
+use heapless::{String, Vec, format};
 
 use crate::{
     chip_read::chip_read,
-    parser::{Command, Parser, PowerCmd},
+    parser::{Command, Parser, PinList, PowerCmd},
     platform::Platform,
 };
 
@@ -28,6 +28,9 @@ pub async fn main_loop<'d>(
 ) -> Result<(), Disconnected> {
     let mut inbuf = [0; 64];
     let mut parser = Parser::new();
+
+    let mut address_pins: Vec<u8, 24> = Vec::new();
+    let mut data_pins: Vec<u8, 24> = Vec::new();
 
     loop {
         let size = usb.read_packet(&mut inbuf).await?;
@@ -76,6 +79,13 @@ pub async fn main_loop<'d>(
                         let v = platform.pins.get_set_pin(pin, value).await;
                         let v = if v { '1' } else { '0' };
                         usb.write(format!("{pin}={v}\r\n").unwrap()).await?;
+                    }
+
+                    Command::SetPinList { pinlist, pins } => {
+                        *(match pinlist {
+                            PinList::Address => &mut address_pins,
+                            PinList::Data => &mut data_pins,
+                        }) = pins;
                     }
 
                     Command::ChipRead => {

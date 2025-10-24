@@ -20,6 +20,8 @@ pub enum Command {
     Power(PowerCmd),
     /// Pin get/set commands.
     Pin { pin: u8, value: Option<bool> },
+    /// Set runtime pin list.
+    SetPinList { pinlist: PinList, pins: Vec<u8, 24> },
     /// Read the whole chip if possible.
     ChipRead,
     /// Syntax error. Do nothing.
@@ -76,6 +78,16 @@ impl State {
                 pin: pin as u8,
                 value,
             }),
+            State::SetPinListValue(pinlist, mut values, last_value) => {
+                Some(if values.push(last_value.value() as u8).is_ok() {
+                    Command::SetPinList {
+                        pinlist,
+                        pins: values,
+                    }
+                } else {
+                    Command::SyntaxError
+                })
+            }
             State::ChipRead => Some(Command::ChipRead),
             _ => None,
         }
