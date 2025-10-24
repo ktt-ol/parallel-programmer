@@ -14,6 +14,8 @@ use ws2812_uart::Ws2812;
 use crate::port_expander::{Ports, Reg};
 use pin_table::{ALL_SIZES, Bank, Chip, PackageSize};
 
+pub use crate::port_expander::bit_reorder::{BitReorder, WithBits};
+
 pub struct Platform {
     pub leds: Leds,
     pub pins: Pins,
@@ -140,6 +142,10 @@ impl Pins {
         } else {
             false
         }
+    }
+
+    pub async fn set_pins(&mut self, bits: WithBits<'_>) {
+        self.ports.write_all(Reg::Out, bits).await;
     }
 
     pub async fn set_green_led(&mut self, state: bool) {
