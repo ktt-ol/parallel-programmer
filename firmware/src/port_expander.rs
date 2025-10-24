@@ -292,7 +292,7 @@ pub mod bit_reorder {
 
         pub(super) fn extract(&self, slice: &CacheSlice) -> u32 {
             let mut ret = 0;
-            for m in &self.selector_mask[0..self.bits] {
+            for m in self.selector_mask[0..self.bits].iter().rev() {
                 ret <<= 1;
                 if slice[m.0] & m.1 != 0 {
                     ret |= 1;
