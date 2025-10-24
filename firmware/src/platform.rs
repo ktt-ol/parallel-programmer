@@ -12,7 +12,7 @@ use smart_leds::{RGB, SmartLedsWriteAsync, colors};
 use ws2812_uart::Ws2812;
 
 use crate::port_expander::{Ports, Reg};
-use pin_table::{ALL_SIZES, Bank, Chip, PackageSize};
+use pin_table::{ALL_SIZES, ChipBank, PackageSize};
 
 pub use crate::port_expander::bit_reorder::{BitReorder, WithBits};
 
@@ -77,10 +77,10 @@ impl Pins {
 
         self.ports.initialize().await;
         self.ports
-            .write(Chip::C2, Bank::A, Reg::Out, |b| *b |= 0b1000_0000)
+            .write(ChipBank::C2, Reg::Out, |b| *b |= 0b1000_0000)
             .await; // LED initially off
         self.ports
-            .write(Chip::C2, Bank::A, Reg::Dir, |b| *b &= 0b0111_1111)
+            .write(ChipBank::C2, Reg::Dir, |b| *b &= 0b0111_1111)
             .await; // LED is output
 
         for ps in ALL_SIZES {
@@ -113,10 +113,10 @@ impl Pins {
 
     pub async fn get_set_pin(&mut self, pin: u8, value: Option<bool>) -> bool {
         let package = self.package_size.unwrap_or(PackageSize::JP1);
-        if let Some((chip, bank, bit)) = package.pin2reg(pin) {
-            if let Some(value) = value {
+        if let Some((chipbank, bit)) = package.pin2reg(pin) {
+            let v = if let Some(value) = value {
                 self.ports
-                    .write(chip, bank, Reg::Out, |b| {
+                    .write(chipbank, Reg::Out, |b| {
                         if value {
                             *b |= 1 << bit
                         } else {
@@ -124,21 +124,16 @@ impl Pins {
                         }
                     })
                     .await;
-                self.ports
-                    .write(chip, bank, Reg::Pup, |b| *b &= !(1 << bit))
-                    .await;
-                self.ports
-                    .write(chip, bank, Reg::Dir, |b| *b &= !(1 << bit))
-                    .await;
+                false
             } else {
+                true
+            };
+            for r in [Reg::Pup, Reg::Dir] {
                 self.ports
-                    .write(chip, bank, Reg::Pup, |b| *b |= 1 << bit)
-                    .await;
-                self.ports
-                    .write(chip, bank, Reg::Dir, |b| *b |= 1 << bit)
+                    .write(chipbank, r, |b| if v { *b |= 1 << bit } else { *b &= !(1 << bit) })
                     .await;
             }
-            self.ports.read(chip, bank, Reg::Inp).await & (1 << bit) != 0
+            self.ports.read(chipbank, Reg::Inp).await & (1 << bit) != 0
         } else {
             false
         }
@@ -150,7 +145,7 @@ impl Pins {
 
     pub async fn set_green_led(&mut self, state: bool) {
         self.ports
-            .write(Chip::C2, Bank::A, Reg::Out, |b| {
+            .write(ChipBank::C2, Reg::Out, |b| {
                 if !state {
                     *b |= 0b_1000_0000
                 } else {

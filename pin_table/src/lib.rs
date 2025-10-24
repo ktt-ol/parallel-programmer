@@ -5,19 +5,15 @@ pub mod pinout;
 #[cfg(test)]
 mod pin_table;
 
-/// Chip address.
+/// Chip and bank address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Chip {
-    C0 = 0,
-    C1 = 1,
-    C2 = 2,
-}
-
-/// Bank of the chip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Bank {
-    A = 0x00,
-    B = 0x10,
+#[repr(u8)]
+pub enum ChipBank {
+    C0A = 0,
+    C0B = 1,
+    C1A = 2,
+    C1B = 3,
+    C2 = 4,
 }
 
 /// Size of the IC package.
@@ -40,7 +36,7 @@ pub const ALL_SIZES: [PackageSize; 10] = [JP1, JP2, JP3, JP4, JP5, JP6, JP7, JP8
 
 impl PackageSize {
     /// Determine chip, bank and bit offset for given socket pin number.
-    pub fn pin2reg(&self, pin: u8) -> Option<(Chip, Bank, u8)> {
+    pub fn pin2reg(&self, pin: u8) -> Option<(ChipBank, u8)> {
         if pin == 0 || pin > *self as u8 {
             return None;
         }
@@ -49,23 +45,22 @@ impl PackageSize {
     }
 
     /// Get power pin chip, bank and bit.
-    pub fn power_pin(&self) -> (Chip, Bank, u8) {
+    pub fn power_pin(&self) -> (ChipBank, u8) {
         self.pin2reg(*self as u8).unwrap()
     }
 }
 
 /// Determine chip, bank and bit offset for given socket pin number.
-fn socket_pin2reg(pin: u8) -> Option<(Chip, Bank, u8)> {
-    use Bank::*;
-    use Chip::*;
+fn socket_pin2reg(pin: u8) -> Option<(ChipBank, u8)> {
+    use ChipBank::*;
     match pin {
-        1..=8 => Some((C0, A, 8 - pin)),
-        9..=11 => Some((C2, A, pin - 9)),
-        12..=19 => Some((C1, B, 19 - pin)),
+        1..=8 => Some((C0A, 8 - pin)),
+        9..=11 => Some((C2, pin - 9)),
+        12..=19 => Some((C1B, 19 - pin)),
         20 => None,
-        21..=28 => Some((C1, A, 28 - pin)),
-        29..=32 => Some((C2, A, 35 - pin)),
-        33..=40 => Some((C0, B, 40 - pin)),
+        21..=28 => Some((C1A, 28 - pin)),
+        29..=32 => Some((C2, 35 - pin)),
+        33..=40 => Some((C0B, 40 - pin)),
         _ => None,
     }
 }
@@ -73,15 +68,15 @@ fn socket_pin2reg(pin: u8) -> Option<(Chip, Bank, u8)> {
 #[cfg(test)]
 mod tests {
     use super::pin_table::PIN_TABLE;
-    use super::{ALL_SIZES, Bank, PackageSize, socket_pin2reg};
+    use super::{ALL_SIZES, ChipBank, PackageSize, socket_pin2reg};
 
     #[test]
     fn pin_numbering() {
         for p in 1..=40 {
-            let v = if let Some((chip, bank, pin)) = socket_pin2reg(p) {
-                (chip as u8, bank, pin)
+            let v = if let Some((cb, pin)) = socket_pin2reg(p) {
+                (cb, pin)
             } else {
-                (3, Bank::A, 0)
+                (ChipBank::C2, 99)
             };
             assert_eq!(v, PIN_TABLE[p as usize - 1]);
         }
