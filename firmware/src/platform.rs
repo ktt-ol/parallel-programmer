@@ -25,6 +25,7 @@ pub struct Platform {
 pub struct Leds {
     ws2812: Ws2812<UartTx<'static, Async>>,
     colors: [RGB<u8>; 8],
+    timer: Option<Timer>,
 }
 
 impl Leds {
@@ -32,6 +33,7 @@ impl Leds {
         Self {
             ws2812,
             colors: [colors::BLACK; 8],
+            timer: None,
         }
     }
 
@@ -39,7 +41,12 @@ impl Leds {
         if led >= 1 && led <= 8 {
             self.colors[led as usize - 1] = color;
         }
-        self.ws2812.write(self.colors.iter().cloned()).await.ok();
+        if let Some(timer) = self.timer.take() {
+            timer.await;
+        }
+        let write = self.ws2812.write(self.colors.iter().cloned());
+        self.timer = Some(Timer::after_micros(100));
+        write.await.ok();
     }
 }
 

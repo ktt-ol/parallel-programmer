@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub async fn chip_read(
-    chip: &Pinout,
+    chip: &Pinout<'_>,
     pins: &mut Pins,
     leds: &mut Leds,
     usb: &mut impl UsbPrint,
@@ -88,7 +88,7 @@ pub async fn chip_read(
     }
     usb.write(format!("{num_bytes:06x} $\r\n").unwrap()).await?;
 
-    for led in 0..7 {
+    for led in 1..=8 {
         leds.set_color(led, RGB::new(0, 8, 0)).await
     }
 
