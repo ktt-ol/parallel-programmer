@@ -106,42 +106,49 @@ struct SyntaxError;
 fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), SyntaxError> {
     Ok(match byte {
         b' ' | b'\r' | b'\n' => (State::Initial, state.finalize()),
-        byte => (match (state, byte) {
-            (State::Initial, b'L' | b'l') => State::Led(Number::new()),
-            (State::Led(n), b'1'..=b'8') => State::LedEq(n.feed(byte)?.value()),
-            (State::LedEq(n), b'=') => State::LedColor(n, Color::new()),
-            (State::LedColor(n, c), b'0'..=b'9' | b'A'..=b'F' | b'a'..=b'f') => {
-                State::LedColor(n, c.feed(byte)?)
-            }
+        byte => (
+            match (state, byte) {
+                (State::Initial, b'L' | b'l') => State::Led(Number::new()),
+                (State::Led(n), b'1'..=b'8') => State::LedEq(n.feed(byte)?.value()),
+                (State::LedEq(n), b'=') => State::LedColor(n, Color::new()),
+                (State::LedColor(n, c), b'0'..=b'9' | b'A'..=b'F' | b'a'..=b'f') => {
+                    State::LedColor(n, c.feed(byte)?)
+                }
 
-            (State::Initial, b'V' | b'v') => State::Voltage,
-            (State::Voltage, b'?') => State::VoltageAsk,
+                (State::Initial, b'V' | b'v') => State::Voltage,
+                (State::Voltage, b'?') => State::VoltageAsk,
 
-            (State::Initial, b'P' | b'p') => State::Power,
-            (State::Power, b'0') => State::PowerCmd(PowerCmd::Off),
-            (State::Power, b'1') => State::PowerCmd(PowerCmd::On),
-            (State::Power, b'?') => State::PowerCmd(PowerCmd::Check),
+                (State::Initial, b'P' | b'p') => State::Power,
+                (State::Power, b'0') => State::PowerCmd(PowerCmd::Off),
+                (State::Power, b'1') => State::PowerCmd(PowerCmd::On),
+                (State::Power, b'?') => State::PowerCmd(PowerCmd::Check),
 
-            (State::Initial, b'0'..=b'9') => State::Pin(Number::new().feed(byte)?),
-            (State::Pin(n), b'0'..=b'9') => State::Pin(n.feed(byte)?),
-            (State::Pin(n), b'?') => State::PinValue(n.value(), None),
-            (State::Pin(n), b'=') => State::PinEq(n.value()),
-            (State::PinEq(n), b'0') => State::PinValue(n, Some(false)),
-            (State::PinEq(n), b'1') => State::PinValue(n, Some(true)),
+                (State::Initial, b'0'..=b'9') => State::Pin(Number::new().feed(byte)?),
+                (State::Pin(n), b'0'..=b'9') => State::Pin(n.feed(byte)?),
+                (State::Pin(n), b'?') => State::PinValue(n.value(), None),
+                (State::Pin(n), b'=') => State::PinEq(n.value()),
+                (State::PinEq(n), b'0') => State::PinValue(n, Some(false)),
+                (State::PinEq(n), b'1') => State::PinValue(n, Some(true)),
 
-            (State::Initial, b'A' | b'a') => State::SetPinList(PinList::Address),
-            (State::Initial, b'D' | b'd') => State::SetPinList(PinList::Data),
-            (State::SetPinList(l), b'=') => State::SetPinListValue(l, Vec::new(), Number::new()),
-            (State::SetPinListValue(l, v, n), b'0'..=b'9') => State::SetPinListValue(l, v, n.feed(byte)?),
-            (State::SetPinListValue(l, mut v, n), b',') => {
-                v.push(n.value() as u8).map_err(|_| SyntaxError)?;
-                State::SetPinListValue(l, v, Number::new())
-            }
+                (State::Initial, b'A' | b'a') => State::SetPinList(PinList::Address),
+                (State::Initial, b'D' | b'd') => State::SetPinList(PinList::Data),
+                (State::SetPinList(l), b'=') => {
+                    State::SetPinListValue(l, Vec::new(), Number::new())
+                }
+                (State::SetPinListValue(l, v, n), b'0'..=b'9') => {
+                    State::SetPinListValue(l, v, n.feed(byte)?)
+                }
+                (State::SetPinListValue(l, mut v, n), b',') => {
+                    v.push(n.value() as u8).map_err(|_| SyntaxError)?;
+                    State::SetPinListValue(l, v, Number::new())
+                }
 
-            (State::Initial, b'R' | b'r') => State::ChipRead,
+                (State::Initial, b'R' | b'r') => State::ChipRead,
 
-            (_, _) => return Err(SyntaxError),
-        }, None)
+                (_, _) => return Err(SyntaxError),
+            },
+            None,
+        ),
     })
 }
 
