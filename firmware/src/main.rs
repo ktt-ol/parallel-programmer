@@ -8,9 +8,8 @@ mod platform;
 mod port_expander;
 mod worker;
 
-use {defmt_rtt as _, panic_probe as _};
+use panic_halt as _;
 
-use defmt::info;
 use embassy_embedded_hal::shared_bus::asynch::spi::SpiDevice;
 use embassy_executor::{Spawner, main};
 use embassy_futures::join::join;
@@ -136,8 +135,6 @@ async fn main(_spawner: Spawner) {
         pins: platform::Pins::new(power_on, rst, ports),
         voltage: platform::Voltage::new(adc, dev.PA0),
     };
-
-    info!("Startup");
 
     join(usb.run(), async {
         loop {
