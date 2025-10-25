@@ -1,3 +1,4 @@
+use core::mem::replace;
 use embassy_usb_driver::EndpointError;
 use heapless::{String, format};
 use smart_leds::{RGB, colors};
@@ -52,9 +53,16 @@ pub async fn chip_read(
         return Ok(());
     };
 
-    let mut buf = [0u8; 16];
+    let mut buf: String<64> = String::new();
     let mut progress = 1;
     let mut i = 0;
+
+    let max = match chip.d.len() {
+        0..8 => 16,
+        8..16 => 8,
+        16..32 => 4,
+        _ => unreachable!(),
+    };
 
     let num_bytes = 1u32 << chip.a.len();
     for addr in 0..num_bytes {
@@ -71,19 +79,27 @@ pub async fn chip_read(
         pins.set_pins(addr_order.with(addr)).await;
         let d = pins.get_pins(&data_order).await;
 
-        buf[i] = d as u8; // TODO 16-bit
+        if i == 0 {
+            let a = addr as usize;
+            let s: String<6> = format!("{a:06x}").unwrap();
+            buf.push_str(&s).unwrap();
+        }
+
+        let s: String<8> = match chip.d.len() {
+            0..8 => format!(" {d:02X}"),
+            8..16 => format!(" {d:04X}"),
+            16..24 => format!(" {d:06X}"),
+            _ => unreachable!(),
+        }
+        .unwrap();
+        buf.push_str(&s).unwrap();
+
         i += 1;
 
-        if i == buf.len() {
+        if i == max || addr == num_bytes - 1 {
             i = 0;
-            let a = addr as usize - (buf.len() - 1);
-            let mut s: String<64> = format!("{a:06x}").unwrap();
-            for b in buf {
-                let c: String<4> = format!(" {b:02X}").unwrap();
-                s.push_str(&c).unwrap();
-            }
-            s.push_str("\r\n").unwrap();
-            usb.write(s).await?;
+            buf.push_str("\r\n").unwrap();
+            usb.write(replace(&mut buf, String::new())).await?;
         }
     }
     usb.write(format!("{num_bytes:06x} $\r\n").unwrap()).await?;
