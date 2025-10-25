@@ -1,6 +1,6 @@
 //! Main command-line loop.
 
-use embassy_usb::class::cdc_acm::CdcAcmClass;
+use embassy_usb::class::cdc_acm::{Sender, Receiver};
 use embassy_usb_driver::{Driver, EndpointError};
 use heapless::{String, Vec, format};
 
@@ -25,7 +25,8 @@ impl From<EndpointError> for Disconnected {
 }
 
 pub async fn main_loop<'d>(
-    usb: &mut CdcAcmClass<'d, impl Driver<'d>>,
+    usb_tx: &mut Sender<'d, impl Driver<'d>>,
+    usb_rx: &mut Receiver<'d, impl Driver<'d>>,
     platform: &mut Platform,
 ) -> Result<(), Disconnected> {
     let mut inbuf = [0; 64];
@@ -35,7 +36,7 @@ pub async fn main_loop<'d>(
     let mut data_pins: Vec<u8, 24> = Vec::new();
 
     loop {
-        let size = usb.read_packet(&mut inbuf).await?;
+        let size = usb_rx.read_packet(&mut inbuf).await?;
         let input = &inbuf[..size];
 
         for byte in input {
@@ -47,7 +48,7 @@ pub async fn main_loop<'d>(
 
                     Command::Voltage => {
                         let v = platform.voltage.read().await;
-                        usb.write(format!("V{v}\r\n").unwrap()).await?;
+                        usb_tx.write(format!("V{v}\r\n").unwrap()).await?;
                     }
 
                     Command::Power(p) => {
@@ -73,14 +74,14 @@ pub async fn main_loop<'d>(
                         } else {
                             String::new()
                         };
-                        usb.write(format!("P{s}{npins}{voltage}\r\n").unwrap())
+                        usb_tx.write(format!("P{s}{npins}{voltage}\r\n").unwrap())
                             .await?;
                     }
 
                     Command::Pin { pin, value } => {
                         let v = platform.pins.get_set_pin(pin, value).await;
                         let v = if v { '1' } else { '0' };
-                        usb.write(format!("{pin}={v}\r\n").unwrap()).await?;
+                        usb_tx.write(format!("{pin}={v}\r\n").unwrap()).await?;
                     }
 
                     Command::SetPinList { pinlist, pins } => {
@@ -96,11 +97,11 @@ pub async fn main_loop<'d>(
                             d: &data_pins,
                             ..pin_table::pinout::M27C_32_20
                         };
-                        chip_read(&pinout, &mut platform.pins, &mut platform.leds, usb).await?;
+                        chip_read(&pinout, &mut platform.pins, &mut platform.leds, usb_tx).await?;
                     }
 
                     Command::SyntaxError => {
-                        usb.write(format!("SYNTAX ERROR\r\n").unwrap()).await?;
+                        usb_tx.write(format!("SYNTAX ERROR\r\n").unwrap()).await?;
                     }
                 }
             }
@@ -112,7 +113,7 @@ pub(crate) trait UsbPrint {
     async fn write(&mut self, text: String<64>) -> Result<(), EndpointError>;
 }
 
-impl<'d, D> UsbPrint for CdcAcmClass<'d, D>
+impl<'d, D> UsbPrint for Sender<'d, D>
 where
     D: Driver<'d>,
 {

@@ -122,7 +122,7 @@ async fn main(_spawner: Spawner) {
         &mut [],
         &mut control_buf,
     );
-    let mut class = CdcAcmClass::new(&mut usb_builder, &mut usb_state, 64);
+    let class = CdcAcmClass::new(&mut usb_builder, &mut usb_state, 64);
     let mut usb = usb_builder.build();
 
     let ports = Ports::new(spidev);
@@ -136,12 +136,13 @@ async fn main(_spawner: Spawner) {
         voltage: platform::Voltage::new(adc, dev.PA0),
     };
 
+    let (mut tx, mut rx) = class.split();
     join(usb.run(), async {
         loop {
             fault.set_low();
-            class.wait_connection().await;
+            rx.wait_connection().await;
             fault.set_high();
-            let _ = main_loop(&mut class, &mut platform).await;
+            let _ = main_loop(&mut tx, &mut rx, &mut platform).await;
         }
     })
     .await;
