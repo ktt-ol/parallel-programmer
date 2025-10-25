@@ -3,15 +3,15 @@
 use super::PackageSize;
 
 #[derive(Debug)]
-pub struct Pinout {
+pub struct Pinout<'t> {
     pub pins: PackageSize,
-    pub a: &'static [u8],
-    pub d: &'static [u8; 8],
-    pub cs: &'static [u8],
-    pub ones: &'static [u8],
+    pub a: &'t [u8],
+    pub d: &'t [u8],
+    pub cs: &'t [u8],
+    pub ones: &'t [u8],
 }
 
-const D32: &[u8; 8] = &[13, 14, 15, 17, 18, 19, 20, 21];
+const D32: &[u8] = &[13, 14, 15, 17, 18, 19, 20, 21];
 
 pub const M27C_32_20: Pinout = Pinout {
     pins: PackageSize::JP3,

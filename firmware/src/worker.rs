@@ -4,6 +4,8 @@ use embassy_usb::class::cdc_acm::CdcAcmClass;
 use embassy_usb_driver::{Driver, EndpointError};
 use heapless::{String, Vec, format};
 
+use pin_table::pinout::Pinout;
+
 use crate::{
     chip_read::chip_read,
     parser::{Command, Parser, PinList, PowerCmd},
@@ -89,8 +91,12 @@ pub async fn main_loop<'d>(
                     }
 
                     Command::ChipRead => {
-                        let chip = &pin_table::pinout::M27C_32_20;
-                        chip_read(chip, &mut platform.pins, &mut platform.leds, usb).await?;
+                        let pinout = Pinout {
+                            a: &address_pins,
+                            d: &data_pins,
+                            ..pin_table::pinout::M27C_32_20
+                        };
+                        chip_read(&pinout, &mut platform.pins, &mut platform.leds, usb).await?;
                     }
 
                     Command::SyntaxError => {
