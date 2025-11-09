@@ -1,7 +1,5 @@
 #![no_std]
 
-pub mod pinout;
-
 #[cfg(test)]
 mod pin_table;
 
@@ -17,7 +15,7 @@ pub enum ChipBank {
 }
 
 /// Size of the IC package.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum PackageSize {
     JP11 = 8,
     JP9 = 14,
@@ -28,6 +26,7 @@ pub enum PackageSize {
     JP4 = 28,
     JP3 = 32,
     JP2 = 36,
+    #[default]
     JP1 = 40,
 }
 

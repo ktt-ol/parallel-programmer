@@ -1,22 +1,31 @@
 use core::mem::replace;
 use embassy_usb_driver::EndpointError;
-use heapless::{String, format};
+use heapless::{String, Vec, format};
 use smart_leds::{RGB, colors};
 
-use pin_table::pinout::Pinout;
+use pin_table::PackageSize;
 
 use crate::{
     platform::{BitReorder, Leds, Pins},
     worker::UsbPrint,
 };
 
+#[derive(Debug, Default, Clone)]
+pub struct Pinout {
+    pub size: PackageSize,
+    pub a: Vec<u8, 24>,
+    pub d: Vec<u8, 24>,
+    pub ones: Vec<u8, 16>,
+    pub zeroes: Vec<u8, 16>,
+}
+
 pub async fn chip_read(
-    chip: &Pinout<'_>,
+    chip: &Pinout,
     pins: &mut Pins,
     leds: &mut Leds,
     usb: &mut impl UsbPrint,
 ) -> Result<(), EndpointError> {
-    if pins.package_size() != Some(chip.pins) {
+    if pins.package_size() != Some(chip.size) {
         usb.write(format!("WRONG SIZE\r\n").unwrap()).await?;
         return Ok(());
     }
@@ -26,26 +35,26 @@ pub async fn chip_read(
     }
 
     // Set data pins as inputs.
-    for pin in chip.d {
+    for pin in &chip.d {
         pins.get_set_pin(*pin, None).await;
     }
 
     // Set constant value pins.
-    for pin in chip.ones {
+    for pin in &chip.ones {
         pins.get_set_pin(*pin, Some(true)).await;
     }
-    for pin in chip.cs {
+    for pin in &chip.zeroes {
         pins.get_set_pin(*pin, Some(false)).await;
     }
 
     // Set address pins as outputs.
-    for pin in chip.a {
+    for pin in &chip.a {
         pins.get_set_pin(*pin, Some(false)).await;
     }
 
     let (addr_order, data_order) = if let (Some(aord), Some(dord)) = (
-        BitReorder::new(&chip.pins, chip.a),
-        BitReorder::new(&chip.pins, chip.d),
+        BitReorder::new(&chip.size, &chip.a),
+        BitReorder::new(&chip.size, &chip.d),
     ) {
         (aord, dord)
     } else {
@@ -86,9 +95,9 @@ pub async fn chip_read(
         }
 
         let s: String<8> = match chip.d.len() {
-            0..8 => format!(" {d:02X}"),
-            8..16 => format!(" {d:04X}"),
-            16..24 => format!(" {d:06X}"),
+            0..9 => format!(" {d:02X}"),
+            9..17 => format!(" {d:04X}"),
+            17..24 => format!(" {d:06X}"),
             _ => unreachable!(),
         }
         .unwrap();
