@@ -39,16 +39,16 @@ pub async fn chip_read(
         pins.get_set_pin(*pin, None).await;
     }
 
+    // Set address pins as outputs.
+    for pin in &chip.a {
+        pins.get_set_pin(*pin, Some(false)).await;
+    }
+
     // Set constant value pins.
     for pin in &chip.ones {
         pins.get_set_pin(*pin, Some(true)).await;
     }
     for pin in &chip.zeroes {
-        pins.get_set_pin(*pin, Some(false)).await;
-    }
-
-    // Set address pins as outputs.
-    for pin in &chip.a {
         pins.get_set_pin(*pin, Some(false)).await;
     }
 
@@ -115,6 +115,14 @@ pub async fn chip_read(
 
     for led in 1..=8 {
         leds.set_color(led, RGB::new(0, 8, 0)).await
+    }
+
+    // Reset constant value pins.
+    for pin in chip.zeroes.iter().rev() {
+        pins.get_set_pin(*pin, None).await;
+    }
+    for pin in chip.ones.iter().rev() {
+        pins.get_set_pin(*pin, None).await;
     }
 
     Ok(())
