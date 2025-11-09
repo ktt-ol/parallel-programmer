@@ -15,8 +15,8 @@ pub struct Pinout {
     pub size: PackageSize,
     pub a: Vec<u8, 24>,
     pub d: Vec<u8, 24>,
-    pub ones: Vec<u8, 16>,
-    pub zeroes: Vec<u8, 16>,
+    pub ones: Vec<u8, 24>,
+    pub zeroes: Vec<u8, 24>,
 }
 
 pub async fn chip_read(

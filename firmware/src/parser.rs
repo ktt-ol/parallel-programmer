@@ -39,6 +39,8 @@ pub enum PowerCmd {
 pub enum PinList {
     Address,
     Data,
+    Ones,
+    Zeroes,
 }
 
 /// Internal parser state.
@@ -144,6 +146,8 @@ fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), Syntax
 
                 (State::Initial, b'A' | b'a') => State::SetPinList(PinList::Address),
                 (State::Initial, b'D' | b'd') => State::SetPinList(PinList::Data),
+                (State::Initial, b'H' | b'h') => State::SetPinList(PinList::Ones),
+                (State::Initial, b'Z' | b'z') => State::SetPinList(PinList::Zeroes),
                 (State::SetPinList(l), b'=') => {
                     State::SetPinListValue(l, Vec::new(), Number::new())
                 }

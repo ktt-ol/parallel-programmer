@@ -85,6 +85,8 @@ pub async fn main_loop<'d>(
                         *(match pinlist {
                             PinList::Address => &mut pinout.a,
                             PinList::Data => &mut pinout.d,
+                            PinList::Ones => &mut pinout.ones,
+                            PinList::Zeroes => &mut pinout.zeroes,
                         }) = pins;
                     }
 
