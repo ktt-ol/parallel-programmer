@@ -146,6 +146,7 @@ fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), Syntax
 
                 (State::Initial, b'N' | b'n') => State::SetPinCount,
                 (State::SetPinCount, b'=') => State::SetPinCountValue(Number::new()),
+                (State::SetPinCountValue(n), b'0'..=b'9') => State::SetPinCountValue(n.feed(byte)?),
 
                 (State::Initial, b'V' | b'v') => State::Voltage,
                 (State::Voltage, b'?') => State::VoltageAsk,
