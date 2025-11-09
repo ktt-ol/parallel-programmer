@@ -1,6 +1,6 @@
 //! Main command-line loop.
 
-use embassy_usb::class::cdc_acm::{Sender, Receiver};
+use embassy_usb::class::cdc_acm::{Receiver, Sender};
 use embassy_usb_driver::{Driver, EndpointError};
 use heapless::{String, format};
 
@@ -71,7 +71,8 @@ pub async fn main_loop<'d>(
                         } else {
                             String::new()
                         };
-                        usb_tx.write(format!("P{s}{npins}{voltage}\r\n").unwrap())
+                        usb_tx
+                            .write(format!("P{s}{npins}{voltage}\r\n").unwrap())
                             .await?;
                     }
 
@@ -79,6 +80,10 @@ pub async fn main_loop<'d>(
                         let v = platform.pins.get_set_pin(pin, value).await;
                         let v = if v { '1' } else { '0' };
                         usb_tx.write(format!("{pin}={v}\r\n").unwrap()).await?;
+                    }
+
+                    Command::SetPinCount { package } => {
+                        pinout.size = package;
                     }
 
                     Command::SetPinList { pinlist, pins } => {

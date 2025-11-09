@@ -1,5 +1,7 @@
 #![no_std]
 
+use num_enum::TryFromPrimitive;
+
 #[cfg(test)]
 mod pin_table;
 
@@ -15,7 +17,8 @@ pub enum ChipBank {
 }
 
 /// Size of the IC package.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, TryFromPrimitive)]
+#[repr(u8)]
 pub enum PackageSize {
     JP11 = 8,
     JP9 = 14,

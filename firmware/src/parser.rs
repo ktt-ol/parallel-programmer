@@ -2,7 +2,10 @@
 
 use core::mem::replace;
 use heapless::Vec;
+use num_enum::TryFromPrimitive;
 use smart_leds::RGB;
+
+use pin_table::PackageSize;
 
 /// Parser for incoming bytes.
 pub struct Parser {
@@ -20,6 +23,8 @@ pub enum Command {
     Power(PowerCmd),
     /// Pin get/set commands.
     Pin { pin: u8, value: Option<bool> },
+    /// Set runtime pin count.
+    SetPinCount { package: PackageSize },
     /// Set runtime pin list.
     SetPinList { pinlist: PinList, pins: Vec<u8, 24> },
     /// Read the whole chip if possible.
@@ -61,6 +66,9 @@ enum State {
     PinEq(u32),
     PinValue(u32, Option<bool>),
 
+    SetPinCount,
+    SetPinCountValue(Number<40>),
+
     SetPinList(PinList),
     SetPinListValue(PinList, Vec<u8, 24>, Number<40>),
 
@@ -80,6 +88,13 @@ impl State {
                 pin: pin as u8,
                 value,
             }),
+            State::SetPinCountValue(value) => Some(
+                if let Ok(package) = PackageSize::try_from_primitive(value.value() as u8) {
+                    Command::SetPinCount { package }
+                } else {
+                    Command::SyntaxError
+                },
+            ),
             State::SetPinListValue(pinlist, mut values, last_value) => {
                 Some(if values.push(last_value.value() as u8).is_ok() {
                     Command::SetPinList {
@@ -128,6 +143,9 @@ fn next_state(state: State, byte: u8) -> Result<(State, Option<Command>), Syntax
                 (State::LedColor(n, c), b'0'..=b'9' | b'A'..=b'F' | b'a'..=b'f') => {
                     State::LedColor(n, c.feed(byte)?)
                 }
+
+                (State::Initial, b'N' | b'n') => State::SetPinCount,
+                (State::SetPinCount, b'=') => State::SetPinCountValue(Number::new()),
 
                 (State::Initial, b'V' | b'v') => State::Voltage,
                 (State::Voltage, b'?') => State::VoltageAsk,
