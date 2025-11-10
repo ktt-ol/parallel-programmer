@@ -121,26 +121,20 @@ impl Pins {
     pub async fn get_set_pin(&mut self, pin: u8, value: Option<bool>) -> bool {
         let package = self.package_size.unwrap_or(PackageSize::JP1);
         if let Some((chipbank, bit)) = package.pin2reg(pin) {
-            let v = if let Some(value) = value {
-                self.ports
-                    .write(chipbank, Reg::Out, |b| {
-                        if value {
-                            *b |= 1 << bit
-                        } else {
-                            *b &= !(1 << bit)
-                        }
-                    })
-                    .await;
-                false
+            let (mut v, skip) = if let Some(value) = value {
+                (value, 0)
             } else {
-                true
+                (true, 1)
             };
-            for r in [Reg::Pup, Reg::Dir] {
+            for r in [Reg::Out, Reg::Pup, Reg::Dir].into_iter().skip(skip) {
                 self.ports
                     .write(chipbank, r, |b| {
                         if v { *b |= 1 << bit } else { *b &= !(1 << bit) }
                     })
                     .await;
+                if r == Reg::Out {
+                    v = false;
+                }
             }
             self.ports.read(chipbank, Reg::Inp).await & (1 << bit) != 0
         } else {
