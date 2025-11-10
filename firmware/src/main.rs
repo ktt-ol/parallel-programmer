@@ -111,7 +111,7 @@ async fn main(_spawner: Spawner) {
 
     let mut config_descriptor = [0; 256];
     let mut bos_descriptor = [0; 256];
-    let mut control_buf = [0; 7];
+    let mut control_buf = [0; 64];
 
     let mut usb_state = UsbState::new();
     let mut usb_builder = UsbBuilder::new(
