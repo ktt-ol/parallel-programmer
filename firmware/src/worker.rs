@@ -38,14 +38,15 @@ pub async fn main_loop<'d>(
 
         for byte in input {
             if let Some(cmd) = parser.feed(*byte) {
-                match cmd {
+                let reply = match cmd {
                     Command::Led { index, color } => {
                         platform.leds.set_color(index, color).await;
+                        String::new()
                     }
 
                     Command::Voltage => {
                         let v = platform.voltage.read().await;
-                        usb_tx.write(format!("V{v}\r\n").unwrap()).await?;
+                        format!("V{v}\r\n").unwrap()
                     }
 
                     Command::Power(p) => {
@@ -71,19 +72,18 @@ pub async fn main_loop<'d>(
                         } else {
                             String::new()
                         };
-                        usb_tx
-                            .write(format!("P{s}{npins}{voltage}\r\n").unwrap())
-                            .await?;
+                        format!("P{s}{npins}{voltage}\r\n").unwrap()
                     }
 
                     Command::Pin { pin, value } => {
                         let v = platform.pins.get_set_pin(pin, value).await;
                         let v = if v { '1' } else { '0' };
-                        usb_tx.write(format!("{pin}={v}\r\n").unwrap()).await?;
+                        format!("{pin}={v}\r\n").unwrap()
                     }
 
                     Command::SetPinCount { package } => {
                         pinout.size = package;
+                        String::new()
                     }
 
                     Command::SetPinList { pinlist, pins } => {
@@ -93,15 +93,21 @@ pub async fn main_loop<'d>(
                             PinList::Ones => &mut pinout.ones,
                             PinList::Zeroes => &mut pinout.zeroes,
                         }) = pins;
+                        String::new()
                     }
 
                     Command::ChipRead => {
                         chip_read(&pinout, &mut platform.pins, &mut platform.leds, usb_tx).await?;
+                        String::new()
                     }
 
                     Command::SyntaxError => {
-                        usb_tx.write(format!("SYNTAX ERROR\r\n").unwrap()).await?;
+                        format!("SYNTAX ERROR\r\n").unwrap()
                     }
+                };
+
+                if !reply.is_empty() {
+                    usb_tx.write(reply).await?;
                 }
             }
         }
