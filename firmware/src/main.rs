@@ -116,7 +116,13 @@ async fn main(_spawner: Spawner) {
     let mut usb_state = UsbState::new();
     let mut usb_builder = UsbBuilder::new(
         usb,
-        UsbConfig::new(0x1209, 0x1004),
+        {
+            let mut config = UsbConfig::new(0x5824, 0x27dd); // obdev.at CDC-ACM
+            config.manufacturer = Some("Mainframe");
+            config.product = Some("Parallel Programmer");
+            config.serial_number = Some("agalakhov@gmail.com");
+            config
+        },
         &mut config_descriptor,
         &mut bos_descriptor,
         &mut [],
